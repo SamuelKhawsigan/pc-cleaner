@@ -36,6 +36,7 @@ from pccleaner.core.models import Category, ScanItem
 from pccleaner.core.settings import load_settings, save_settings
 
 from .theme import DARK_QSS, LIGHT_QSS
+from .drive_review import DriveReview
 from .workers import CleanWorker, ScanWorker, UserFileScanWorker
 
 
@@ -89,7 +90,7 @@ class MainWindow(QMainWindow):
         side_layout.addWidget(brand)
         self.nav = QListWidget()
         self.nav.setFrameShape(QFrame.Shape.NoFrame)
-        for name in ("Dashboard", "Quick Clean", "My Files", "Report", "Settings"):
+        for name in ("Dashboard", "Quick Clean", "My Files", "Report", "Settings", "Drive Review"):
             self.nav.addItem(QListWidgetItem(name))
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex if hasattr(self, "pages") else lambda _: None)
         side_layout.addWidget(self.nav)
@@ -101,6 +102,9 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self._my_files_page())
         self.pages.addWidget(self._report_page())
         self.pages.addWidget(self._settings_page())
+        self.review = DriveReview(self.settings.get("exclusions", []))
+        self.pages.addWidget(self.review)
+        self.review.report.connect(self.report_text.setText)
         shell.addWidget(self.pages, 1)
         self.setCentralWidget(root)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
@@ -131,12 +135,12 @@ class MainWindow(QMainWindow):
         layout.addLayout(drives)
         action = card()
         action_layout = QVBoxLayout(action)
-        action_layout.addWidget(QLabel("Ready to scan your safe cleanup categories."))
+        action_layout.addWidget(QLabel("Review temporary files, games, then documents and other files."))
         self.dashboard_status = QLabel("Nothing scanned yet.", objectName="muted")
         action_layout.addWidget(self.dashboard_status)
-        self.scan_button = QPushButton("Scan now")
+        self.scan_button = QPushButton("Review a drive")
         self.scan_button.setObjectName("primary")
-        self.scan_button.clicked.connect(self.start_scan)
+        self.scan_button.clicked.connect(lambda: self.nav.setCurrentRow(self.pages.indexOf(self.review)))
         action_layout.addWidget(self.scan_button, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(action)
         layout.addStretch()
@@ -287,6 +291,14 @@ class MainWindow(QMainWindow):
         self.settings["theme"] = theme
         save_settings(self.settings)
         self.setStyleSheet(DARK_QSS if theme == "dark" else LIGHT_QSS)
+
+    def closeEvent(self, event):
+        if self.review.job is not None:
+            self.review.cancel()
+            self.review.status.setText("Cancelling. Close once the operation finishes.")
+            event.ignore()
+            return
+        super().closeEvent(event)
 
     def show_error(self, message: str) -> None:
         QMessageBox.critical(self, "Operation failed", message)

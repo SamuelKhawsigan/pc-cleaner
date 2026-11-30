@@ -20,7 +20,8 @@ def qapp():
 def test_main_window_smoke(qapp):
     window = MainWindow()
     assert window.windowTitle() == "PC Cleaner"
-    assert window.nav.count() == 5
-    assert window.pages.count() == 5
+    window.scan_button.click()
+    assert window.pages.currentWidget() == window.review
+    assert window.nav.count() == window.pages.count()
     window.close()
 
