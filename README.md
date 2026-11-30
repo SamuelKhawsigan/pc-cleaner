@@ -12,5 +12,11 @@ py -m pccleaner.cli clean --categories temp,thumbs --dry-run
 py -m pccleaner.cli clean --categories temp,thumbs --yes
 ```
 
-The GUI is planned for Phase 2. No network or telemetry is used.
+Launch the desktop GUI with:
+
+```powershell
+py -m pccleaner.ui.main
+```
+
+No network or telemetry is used.
 
