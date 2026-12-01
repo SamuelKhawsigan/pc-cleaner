@@ -24,6 +24,8 @@ Open **My Files** to scan a folder with optional filters for minimum size, file 
 
 Open **Dashboard → Review a drive**, choose the drive, and click **Scan whole drive**. Use **Next category** to advance or the category menu to revisit earlier choices.
 
+Quick Clean shows the current scan path, files processed, elapsed time and a cancel control. Since the scanner cannot know the total number of safe files before traversing the folders, its progress bar uses an indeterminate state while scanning.
+
 | Review stage | What you can do |
 | --- | --- |
 | Temporary files and caches | Check individual files or select the whole temporary-file batch. |

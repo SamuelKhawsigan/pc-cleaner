@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import os
+import time
 from datetime import datetime
 from pathlib import Path
 
 import psutil
-from PySide6.QtCore import Qt, QThreadPool
+from PySide6.QtCore import Qt, QThreadPool, QTimer
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -87,6 +88,11 @@ class MainWindow(QMainWindow):
         self.categories = get_categories()
         self.thread_pool = QThreadPool.globalInstance()
         self.scan_results = []
+        self.active_worker = None
+        self.scan_started_at = None
+        self.scan_timer = QTimer(self)
+        self.scan_timer.setInterval(250)
+        self.scan_timer.timeout.connect(self.update_scan_elapsed)
         self.setStyleSheet(DARK_QSS if self.settings.get("theme") == "dark" else LIGHT_QSS)
         self._build()
 
@@ -155,6 +161,13 @@ class MainWindow(QMainWindow):
         )
         self.dashboard_status = QLabel("Nothing scanned yet.", objectName="muted")
         action_layout.addWidget(self.dashboard_status)
+        self.dashboard_progress = QProgressBar()
+        self.dashboard_progress.setRange(0, 100)
+        self.dashboard_progress.setValue(0)
+        self.dashboard_progress.setVisible(False)
+        action_layout.addWidget(self.dashboard_progress)
+        self.dashboard_elapsed = QLabel("", objectName="muted")
+        action_layout.addWidget(self.dashboard_elapsed)
         self.scan_button = QPushButton("Review a drive")
         self.scan_button.setObjectName("primary")
         self.scan_button.clicked.connect(
@@ -172,6 +185,14 @@ class MainWindow(QMainWindow):
         layout.addWidget(title("Quick Clean"))
         self.quick_summary = QLabel("Scan to see what can be safely cleaned.", objectName="muted")
         layout.addWidget(self.quick_summary)
+        self.quick_scan_status = QLabel("", objectName="muted")
+        self.quick_scan_status.setWordWrap(True)
+        layout.addWidget(self.quick_scan_status)
+        self.quick_progress = QProgressBar()
+        self.quick_progress.setVisible(False)
+        layout.addWidget(self.quick_progress)
+        self.quick_elapsed = QLabel("", objectName="muted")
+        layout.addWidget(self.quick_elapsed)
         self.category_table = QTableWidget(0, 5)
         self.category_table.setHorizontalHeaderLabels(
             ["Use", "Category", "Description", "Size", "Items"]
@@ -187,6 +208,7 @@ class MainWindow(QMainWindow):
         self.quick_clean_button.clicked.connect(self.confirm_clean)
         self.cancel_button = QPushButton("Cancel")
         self.cancel_button.setVisible(False)
+        self.cancel_button.clicked.connect(self.cancel_scan)
         row.addWidget(self.quick_scan_button)
         row.addWidget(self.quick_clean_button)
         row.addWidget(self.cancel_button)
@@ -357,19 +379,67 @@ class MainWindow(QMainWindow):
         self.review.exclusions = self.settings["exclusions"]
 
     def start_scan(self) -> None:
+        if self.active_worker is not None:
+            return
         safe_categories = [category for category in self.categories.values() if category.safe]
         worker = ScanWorker(safe_categories)
         self.active_worker = worker
+        self.scan_started_at = time.monotonic()
+        self.scan_timer.start()
+        self.dashboard_progress.setRange(0, 0)
+        self.dashboard_progress.setVisible(True)
+        self.dashboard_elapsed.setText("Elapsed: 0s")
+        self.quick_progress.setRange(0, 0)
+        self.quick_progress.setVisible(True)
+        self.quick_elapsed.setText("Elapsed: 0s")
         self.cancel_button.setVisible(True)
+        self.cancel_button.setEnabled(True)
         self.quick_scan_button.setEnabled(False)
-        worker.signals.progress.connect(
-            lambda value, text: self.dashboard_status.setText(f"Scanning: {text}")
-        )
+        worker.signals.progress.connect(self.scan_progress)
         worker.signals.finished.connect(self.scan_finished)
         worker.signals.error.connect(self.show_error)
         self.thread_pool.start(worker)
 
+    def scan_progress(self, count: int, path: str) -> None:
+        status = f"Scanning {count:,} files\n{path}"
+        self.dashboard_status.setText(status)
+        self.quick_scan_status.setText(status)
+
+    def update_scan_elapsed(self) -> None:
+        if self.scan_started_at is not None:
+            elapsed = int(time.monotonic() - self.scan_started_at)
+            value = f"Elapsed: {elapsed // 60}m {elapsed % 60:02d}s"
+            self.dashboard_elapsed.setText(value)
+            self.quick_elapsed.setText(value)
+
+    def cancel_scan(self) -> None:
+        if self.active_worker is None:
+            return
+        self.active_worker.cancel.set()
+        self.cancel_button.setEnabled(False)
+        self.dashboard_status.setText("Cancelling scan…")
+
     def scan_finished(self, results: list) -> None:
+        cancelled = bool(self.active_worker and self.active_worker.cancel.is_set())
+        self.active_worker = None
+        self.scan_timer.stop()
+        self.dashboard_progress.setRange(0, 100)
+        self.dashboard_progress.setValue(0 if cancelled else 100)
+        self.dashboard_progress.setVisible(False)
+        self.dashboard_elapsed.setText("")
+        self.quick_progress.setRange(0, 100)
+        self.quick_progress.setValue(0 if cancelled else 100)
+        self.quick_progress.setVisible(False)
+        self.quick_elapsed.setText("")
+        self.cancel_button.setVisible(False)
+        self.quick_scan_button.setEnabled(True)
+        if cancelled:
+            self.scan_results = []
+            self.category_table.setRowCount(0)
+            self.quick_summary.setText("Scan cancelled. No cleanup selection was created.")
+            self.dashboard_status.setText("Scan cancelled.")
+            self.quick_scan_status.setText("Scan cancelled.")
+            return
         self.scan_results = results
         total = sum(result.total_size for result in results)
         self.quick_summary.setText(
@@ -395,8 +465,7 @@ class MainWindow(QMainWindow):
         self.dashboard_status.setText(
             f"Last scanned: {datetime.now():%Y-%m-%d %H:%M} · {total / 1_000_000:.1f} MB found"
         )
-        self.cancel_button.setVisible(False)
-        self.quick_scan_button.setEnabled(True)
+        self.quick_scan_status.setText("Scan complete.")
 
     def confirm_clean(self) -> None:
         items = [item for result in self.scan_results for item in result.items]
@@ -481,6 +550,11 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(DARK_QSS if theme == "dark" else LIGHT_QSS)
 
     def closeEvent(self, event):
+        if self.active_worker is not None:
+            self.active_worker.cancel.set()
+            self.statusBar().showMessage("Cancelling scan. Close again when it finishes.")
+            event.ignore()
+            return
         if self.review.job is not None:
             self.review.cancel()
             self.review.status.setText("Cancelling. Close once the operation finishes.")
@@ -489,4 +563,10 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
     def show_error(self, message: str) -> None:
+        self.active_worker = None
+        self.scan_timer.stop()
+        self.dashboard_progress.setVisible(False)
+        self.quick_progress.setVisible(False)
+        self.cancel_button.setVisible(False)
+        self.quick_scan_button.setEnabled(True)
         QMessageBox.critical(self, "Operation failed", message)
