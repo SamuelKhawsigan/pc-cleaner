@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from pccleaner.core.categories import get_categories
+from pccleaner.core.logger import recent_actions
 from pccleaner.core.settings import load_settings, save_settings
 
 from .drive_review import DriveReview
@@ -235,8 +236,57 @@ class MainWindow(QMainWindow):
         self.report_text = QLabel("No cleanup report yet.", objectName="muted")
         self.report_text.setWordWrap(True)
         layout.addWidget(self.report_text)
+        history_buttons = QHBoxLayout()
+        refresh_history = QPushButton("Refresh history")
+        refresh_history.clicked.connect(self.refresh_history)
+        open_recycle_bin = QPushButton("Open Recycle Bin")
+        open_recycle_bin.clicked.connect(self.open_recycle_bin)
+        history_buttons.addWidget(refresh_history)
+        history_buttons.addWidget(open_recycle_bin)
+        history_buttons.addStretch()
+        layout.addLayout(history_buttons)
+        self.history_table = QTableWidget(0, 5)
+        self.history_table.setHorizontalHeaderLabels(["Time", "Action", "Path", "Size", "Status"])
+        self.history_table.setSortingEnabled(True)
+        self.history_table.horizontalHeader().setStretchLastSection(True)
+        layout.addWidget(self.history_table)
+        self.refresh_history()
         layout.addStretch()
         return page
+
+    def refresh_history(self) -> None:
+        if not hasattr(self, "history_table"):
+            return
+        self.history_table.setSortingEnabled(False)
+        records = recent_actions()
+        self.history_table.setRowCount(len(records))
+        for row, record in enumerate(records):
+            timestamp = str(record.get("timestamp", ""))[:19].replace("T", " ")
+            method = str(record.get("method", ""))
+            path = str(record.get("path", ""))
+            size = int(record.get("size", 0) or 0)
+            success = bool(record.get("success", False))
+            values = (
+                timestamp,
+                method,
+                path,
+                f"{size / 1_000_000:.2f} MB",
+                "Success" if success else f"Failed: {record.get('reason', '')}",
+            )
+            for column, value in enumerate(values):
+                self.history_table.setItem(row, column, QTableWidgetItem(value))
+        self.history_table.setSortingEnabled(True)
+
+    def open_recycle_bin(self) -> None:
+        if os.name != "nt":
+            QMessageBox.information(
+                self, "Windows only", "The Recycle Bin shortcut is available on Windows."
+            )
+            return
+        try:
+            os.startfile("shell:RecycleBinFolder")
+        except OSError as exc:
+            QMessageBox.warning(self, "Could not open Recycle Bin", str(exc))
 
     def _settings_page(self) -> QWidget:
         page = QWidget()
@@ -381,6 +431,7 @@ class MainWindow(QMainWindow):
         self.report_text.setText(
             f"Cleanup complete. Processed {result.deleted_count:,} item(s), freeing {result.freed_bytes / 1_000_000:.2f} MB. Failures: {len(result.failed)}."
         )
+        self.refresh_history()
         self.pages.setCurrentIndex(3)
 
     def scan_files(self) -> None:
@@ -422,6 +473,7 @@ class MainWindow(QMainWindow):
         self.report_text.setText(
             f"Found {len(result.items):,} matching user file(s), totaling {result.total_size / 1_000_000:.2f} MB."
         )
+        self.refresh_history()
 
     def change_theme(self, theme: str) -> None:
         self.settings["theme"] = theme

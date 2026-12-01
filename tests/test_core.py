@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 from pccleaner.core.cleaner import clean, recycle_user_files
+from pccleaner.core.logger import recent_actions, write_action
 from pccleaner.core.models import Category, ScanItem
 from pccleaner.core.safety import is_safe_to_delete, is_safe_user_path
 from pccleaner.core.scanner_userfiles import scan_user_files
@@ -81,3 +82,14 @@ def test_settings_corrupt_falls_back(tmp_path: Path, monkeypatch) -> None:
     assert load_settings()["mode"] == "simple"
     save_settings({"mode": "advanced"})
     assert load_settings()["mode"] == "advanced"
+
+
+def test_recent_actions_reads_newest_records(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    write_action(tmp_path / "one.txt", 12, "recycle-bin", True)
+    write_action(tmp_path / "two.txt", 34, "permanent", False, "locked")
+    records = recent_actions()
+    assert [record["path"] for record in records[:2]] == [
+        str(tmp_path / "two.txt"),
+        str(tmp_path / "one.txt"),
+    ]

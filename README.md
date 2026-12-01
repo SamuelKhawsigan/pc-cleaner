@@ -32,6 +32,8 @@ Open **Dashboard → Review a drive**, choose the drive, and click **Scan whole 
 
 **Recycle checked files** opens a confirmation for the current category. Expand the details to inspect the paths before confirming. Files moved to the Windows Recycle Bin still occupy disk space until you empty it.
 
+The **Report** page keeps a local action history. Recycled files can be restored from the Windows Recycle Bin using **Open Recycle Bin**; permanent deletions cannot be restored by PC Cleaner.
+
 Drive Review skips protected locations, inaccessible entries, links and cloud placeholders. It rechecks each selected file before recycling it. **Quick Clean** is a separate workflow that permanently deletes approved cache files after confirmation.
 
 ## Keep folders safe
