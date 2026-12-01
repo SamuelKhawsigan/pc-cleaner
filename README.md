@@ -30,6 +30,10 @@ Open **Dashboard → Review a drive**, choose the drive, and click **Scan whole 
 
 Drive Review skips protected locations, inaccessible entries, links and cloud placeholders. It rechecks each selected file before recycling it. **Quick Clean** is a separate workflow that permanently deletes approved cache files after confirmation.
 
+## Keep folders safe
+
+Open **Settings → Always keep these folders → Add folder** to exclude a folder from Drive Review and cleanup scans. Exclusions are saved locally and can be removed at any time. Add folders containing personal projects, game saves or other data you never want included in cleanup.
+
 ## Command line
 
 ```powershell

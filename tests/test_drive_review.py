@@ -58,6 +58,13 @@ def test_game_installation_reports_folder_size(tmp_path, monkeypatch):
     assert game.size == 3
 
 
+def test_excluded_folder_is_not_reviewed(tmp_path, monkeypatch):
+    policy = setup_drive(tmp_path, monkeypatch)
+    policy.excluded = (tmp_path / "Documents",)
+    result = engine.inventory(policy, Event(), lambda *_: None)
+    assert all(item.path.name != "c.txt" for group in result.groups for item in group)
+
+
 def test_scan_review_keep_and_recycle(qtbot, tmp_path, monkeypatch):
     policy = setup_drive(tmp_path, monkeypatch)
     monkeypatch.setattr("pccleaner.ui.drive_review.DrivePolicy", lambda *_: policy)

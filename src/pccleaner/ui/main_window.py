@@ -229,6 +229,25 @@ class MainWindow(QMainWindow):
         theme.currentTextChanged.connect(self.change_theme)
         layout.addWidget(QLabel("Theme"))
         layout.addWidget(theme, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(QLabel("Always keep these folders"))
+        layout.addWidget(
+            QLabel(
+                "Excluded folders will not appear in Drive Review or be considered for cleanup.",
+                objectName="muted",
+            )
+        )
+        self.exclusion_list = QListWidget()
+        self.refresh_exclusions()
+        layout.addWidget(self.exclusion_list)
+        exclusion_buttons = QHBoxLayout()
+        add_exclusion = QPushButton("Add folder")
+        add_exclusion.clicked.connect(self.add_exclusion)
+        remove_exclusion = QPushButton("Remove selected")
+        remove_exclusion.clicked.connect(self.remove_exclusion)
+        exclusion_buttons.addWidget(add_exclusion)
+        exclusion_buttons.addWidget(remove_exclusion)
+        exclusion_buttons.addStretch()
+        layout.addLayout(exclusion_buttons)
         layout.addWidget(
             QLabel(
                 "Simple mode only includes categories marked safe. Advanced mode will expose additional categories in a later iteration.",
@@ -237,6 +256,35 @@ class MainWindow(QMainWindow):
         )
         layout.addStretch()
         return page
+
+    def refresh_exclusions(self) -> None:
+        self.exclusion_list.clear()
+        for path in self.settings.get("exclusions", []):
+            self.exclusion_list.addItem(path)
+
+    def add_exclusion(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Choose a folder to always keep")
+        if not folder:
+            return
+        path = str(Path(folder).absolute())
+        exclusions = self.settings.setdefault("exclusions", [])
+        if path not in exclusions:
+            exclusions.append(path)
+            exclusions.sort(key=str.casefold)
+            save_settings(self.settings)
+            self.refresh_exclusions()
+            self.review.exclusions = exclusions
+
+    def remove_exclusion(self) -> None:
+        selected = {item.text() for item in self.exclusion_list.selectedItems()}
+        if not selected:
+            return
+        self.settings["exclusions"] = [
+            path for path in self.settings.get("exclusions", []) if path not in selected
+        ]
+        save_settings(self.settings)
+        self.refresh_exclusions()
+        self.review.exclusions = self.settings["exclusions"]
 
     def start_scan(self) -> None:
         safe_categories = [category for category in self.categories.values() if category.safe]
