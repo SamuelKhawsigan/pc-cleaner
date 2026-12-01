@@ -7,4 +7,3 @@ class PlatformAdapter(ABC):
     @abstractmethod
     def empty_recycle_bin(self) -> None:
         raise NotImplementedError
-

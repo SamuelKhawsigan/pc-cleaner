@@ -3,9 +3,9 @@ from __future__ import annotations
 import heapq
 import os
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Callable
 
 from .models import ScanItem, ScanResult
 from .safety import is_safe_user_path
@@ -23,7 +23,9 @@ def scan_user_files(
 ) -> ScanResult:
     root = Path(root).absolute()
     result = ScanResult("user-files")
-    cutoff = datetime.now() - timedelta(days=older_than_days) if older_than_days is not None else None
+    cutoff = (
+        datetime.now() - timedelta(days=older_than_days) if older_than_days is not None else None
+    )
     heap: list[tuple[int, int, ScanItem]] = []
     count = 0
     try:
@@ -69,4 +71,3 @@ def scan_user_files(
     if top_n:
         result.items = [record[2] for record in sorted(heap, reverse=True)]
     return result
-

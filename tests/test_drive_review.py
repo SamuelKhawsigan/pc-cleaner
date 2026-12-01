@@ -51,6 +51,13 @@ def test_review_and_revalidation(tmp_path, monkeypatch):
     assert calls == [str(tmp_path / "Temp/a")]
 
 
+def test_game_installation_reports_folder_size(tmp_path, monkeypatch):
+    policy = setup_drive(tmp_path, monkeypatch)
+    result = engine.inventory(policy, Event(), lambda *_: None)
+    game = next(item for item in result.groups[1] if item.installed)
+    assert game.size == 3
+
+
 def test_scan_review_keep_and_recycle(qtbot, tmp_path, monkeypatch):
     policy = setup_drive(tmp_path, monkeypatch)
     monkeypatch.setattr("pccleaner.ui.drive_review.DrivePolicy", lambda *_: policy)

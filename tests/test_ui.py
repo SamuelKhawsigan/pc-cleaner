@@ -24,4 +24,3 @@ def test_main_window_smoke(qapp):
     assert window.pages.currentWidget() == window.review
     assert window.nav.count() == window.pages.count()
     window.close()
-

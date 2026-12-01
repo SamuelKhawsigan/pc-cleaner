@@ -35,7 +35,7 @@ class ScanWorker(QRunnable):
                 results.append(result)
                 self.signals.progress.emit(int((index + 1) * 100 / max(total, 1)), category.name)
             self.signals.finished.emit(results)
-        except Exception as exc:  # worker errors must reach the UI
+        except Exception as exc:  # noqa: BLE001 - worker errors must reach the UI
             self.signals.error.emit(str(exc))
 
 
@@ -53,12 +53,18 @@ class CleanWorker(QRunnable):
             for items, category in self.groups:
                 if self.cancel.is_set():
                     break
-                current = clean(items, category, dry_run=False, progress_cb=self.signals.progress.emit, cancel=self.cancel)
+                current = clean(
+                    items,
+                    category,
+                    dry_run=False,
+                    progress_cb=self.signals.progress.emit,
+                    cancel=self.cancel,
+                )
                 result.freed_bytes += current.freed_bytes
                 result.deleted_count += current.deleted_count
                 result.failed.extend(current.failed)
             self.signals.finished.emit(result)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - worker errors must reach the UI
             self.signals.error.emit(str(exc))
 
 
@@ -74,8 +80,13 @@ class UserFileScanWorker(QRunnable):
     @Slot()
     def run(self) -> None:
         try:
-            result = scan_user_files(self.root, min_size=self.min_size, name_contains=self.name_contains, progress_cb=self.signals.progress.emit, cancel=self.cancel)
+            result = scan_user_files(
+                self.root,
+                min_size=self.min_size,
+                name_contains=self.name_contains,
+                progress_cb=self.signals.progress.emit,
+                cancel=self.cancel,
+            )
             self.signals.finished.emit(result)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - worker errors must reach the UI
             self.signals.error.emit(str(exc))
-

@@ -100,4 +100,3 @@ def is_safe_user_path(path: Path, scan_root: Path) -> tuple[bool, str]:
     if _user_protected(resolved):
         return False, "protected system path"
     return True, "allowed"
-

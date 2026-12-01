@@ -50,6 +50,29 @@ def installed_game(path):
     ) == ("steamapps", "common")
 
 
+def folder_size(path, cancel=None):
+    """Calculate a directory's visible file size without following links."""
+    total = 0
+    pending = [path]
+    while pending and not (cancel and cancel.is_set()):
+        current = pending.pop()
+        try:
+            with os.scandir(current) as children:
+                for child in children:
+                    child_path = Path(child.path)
+                    try:
+                        info = safe_stat(child_path)
+                        if stat.S_ISDIR(info.st_mode):
+                            pending.append(child_path)
+                        elif stat.S_ISREG(info.st_mode):
+                            total += info.st_size
+                    except (OSError, ValueError):
+                        continue
+        except OSError:
+            continue
+    return total
+
+
 class DrivePolicy:
     def __init__(self, root: Path, exclusions=()):
         self.root = root.absolute()
@@ -189,11 +212,12 @@ def inventory(policy: DrivePolicy, cancel: Event, progress) -> Inventory:
                             continue
                         stage = 1 if game else policy.stage(path)
                         if stage is not None and (game or stat.S_ISREG(info.st_mode)):
+                            size = folder_size(path, cancel) if game else info.st_size
                             result.groups[stage].append(
                                 Entry(
                                     path,
                                     stage,
-                                    info.st_size,
+                                    size,
                                     info.st_mtime_ns,
                                     (info.st_dev, info.st_ino),
                                     game,

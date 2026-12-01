@@ -44,19 +44,72 @@ def get_categories() -> dict[str, Category]:
     appdata = _env("APPDATA")
     categories = [
         Category("temp", "User Temp", "Temporary files", True, allowed_roots=(_env("TEMP"),)),
-        Category("windows-temp", "Windows Temp", "Windows temporary files", True, True, (windir / "Temp",)),
-        Category("thumbs", "Thumbnail Cache", "Windows Explorer thumbnails", True, resolver=_thumbnails),
-        Category("chrome-cache", "Chrome Cache", "Chrome cache files only", True, allowed_roots=_chrome()),
+        Category(
+            "windows-temp",
+            "Windows Temp",
+            "Windows temporary files",
+            True,
+            True,
+            (windir / "Temp",),
+        ),
+        Category(
+            "thumbs", "Thumbnail Cache", "Windows Explorer thumbnails", True, resolver=_thumbnails
+        ),
+        Category(
+            "chrome-cache", "Chrome Cache", "Chrome cache files only", True, allowed_roots=_chrome()
+        ),
         Category("edge-cache", "Edge Cache", "Edge cache files only", True, allowed_roots=_edge()),
-        Category("firefox-cache", "Firefox Cache", "Firefox cache files only", True, allowed_roots=_firefox()),
-        Category("brave-cache", "Brave Cache", "Brave cache files only", True, allowed_roots=_brave()),
-        Category("windows-update", "Windows Update Download", "Downloaded update packages", True, True, (windir / "SoftwareDistribution/Download",)),
-        Category("crash-dumps", "Crash Dumps", "Application crash dumps", True, allowed_roots=(local / "CrashDumps",)),
-        Category("wer", "Error Reports", "Windows Error Reporting files", True, allowed_roots=(local / "Microsoft/Windows/WER",)),
-        Category("npm", "npm Cache", "Node package cache", False, allowed_roots=(local / "npm-cache",)),
-        Category("pip", "pip Cache", "Python package cache", False, allowed_roots=(local / "pip/Cache",)),
-        Category("gradle", "Gradle Cache", "Gradle dependency cache", False, allowed_roots=(Path.home() / ".gradle/caches",)),
-        Category("nuget", "NuGet Cache", "NuGet package cache", False, allowed_roots=(appdata / "NuGet/Cache",)),
+        Category(
+            "firefox-cache",
+            "Firefox Cache",
+            "Firefox cache files only",
+            True,
+            allowed_roots=_firefox(),
+        ),
+        Category(
+            "brave-cache", "Brave Cache", "Brave cache files only", True, allowed_roots=_brave()
+        ),
+        Category(
+            "windows-update",
+            "Windows Update Download",
+            "Downloaded update packages",
+            True,
+            True,
+            (windir / "SoftwareDistribution/Download",),
+        ),
+        Category(
+            "crash-dumps",
+            "Crash Dumps",
+            "Application crash dumps",
+            True,
+            allowed_roots=(local / "CrashDumps",),
+        ),
+        Category(
+            "wer",
+            "Error Reports",
+            "Windows Error Reporting files",
+            True,
+            allowed_roots=(local / "Microsoft/Windows/WER",),
+        ),
+        Category(
+            "npm", "npm Cache", "Node package cache", False, allowed_roots=(local / "npm-cache",)
+        ),
+        Category(
+            "pip", "pip Cache", "Python package cache", False, allowed_roots=(local / "pip/Cache",)
+        ),
+        Category(
+            "gradle",
+            "Gradle Cache",
+            "Gradle dependency cache",
+            False,
+            allowed_roots=(Path.home() / ".gradle/caches",),
+        ),
+        Category(
+            "nuget",
+            "NuGet Cache",
+            "NuGet package cache",
+            False,
+            allowed_roots=(appdata / "NuGet/Cache",),
+        ),
     ]
     return {category.id: category for category in categories}
-

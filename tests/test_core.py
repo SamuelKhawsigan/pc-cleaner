@@ -5,8 +5,8 @@ from pathlib import Path
 
 from pccleaner.core.cleaner import clean, recycle_user_files
 from pccleaner.core.models import Category, ScanItem
-from pccleaner.core.scanner_userfiles import scan_user_files
 from pccleaner.core.safety import is_safe_to_delete, is_safe_user_path
+from pccleaner.core.scanner_userfiles import scan_user_files
 from pccleaner.core.settings import load_settings, save_settings
 
 
@@ -25,6 +25,7 @@ def test_user_scanner_filters_and_does_not_follow_symlink(tmp_path: Path) -> Non
         pass
     old.touch()
     import os
+
     os.utime(old, (datetime.now().timestamp() - 200 * 86400,) * 2)
     result = scan_user_files(tmp_path, min_size=10, older_than_days=180)
     assert [item.path for item in result.items] == [old]
@@ -71,4 +72,3 @@ def test_settings_corrupt_falls_back(tmp_path: Path, monkeypatch) -> None:
     assert load_settings()["mode"] == "simple"
     save_settings({"mode": "advanced"})
     assert load_settings()["mode"] == "advanced"
-

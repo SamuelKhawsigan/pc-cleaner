@@ -5,7 +5,14 @@ import os
 import tempfile
 from pathlib import Path
 
-DEFAULTS = {"mode": "simple", "theme": "dark", "exclusions": [], "min_size": 0, "older_than_days": 180, "last_scan": {}}
+DEFAULTS = {
+    "mode": "simple",
+    "theme": "dark",
+    "exclusions": [],
+    "min_size": 0,
+    "older_than_days": 180,
+    "last_scan": {},
+}
 
 
 def settings_path() -> Path:
@@ -34,4 +41,3 @@ def save_settings(data: dict) -> None:
     finally:
         if os.path.exists(temp_name):
             os.unlink(temp_name)
-

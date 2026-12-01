@@ -7,7 +7,6 @@ from pathlib import Path
 import psutil
 from PySide6.QtCore import Qt, QThreadPool
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -22,7 +21,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
-    QScrollArea,
     QSpinBox,
     QStackedWidget,
     QTableWidget,
@@ -32,11 +30,10 @@ from PySide6.QtWidgets import (
 )
 
 from pccleaner.core.categories import get_categories
-from pccleaner.core.models import Category, ScanItem
 from pccleaner.core.settings import load_settings, save_settings
 
-from .theme import DARK_QSS, LIGHT_QSS
 from .drive_review import DriveReview
+from .theme import DARK_QSS, LIGHT_QSS
 from .workers import CleanWorker, ScanWorker, UserFileScanWorker
 
 
@@ -57,9 +54,13 @@ class ConfirmDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Confirm cleanup")
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(f"You are about to process {count:,} item(s) ({size / 1_000_000:.2f} MB)."))
+        layout.addWidget(
+            QLabel(f"You are about to process {count:,} item(s) ({size / 1_000_000:.2f} MB).")
+        )
         layout.addWidget(QLabel(f"Method: {method}"))
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
+        )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -92,7 +93,9 @@ class MainWindow(QMainWindow):
         self.nav.setFrameShape(QFrame.Shape.NoFrame)
         for name in ("Dashboard", "Quick Clean", "My Files", "Report", "Settings", "Drive Review"):
             self.nav.addItem(QListWidgetItem(name))
-        self.nav.currentRowChanged.connect(self.pages.setCurrentIndex if hasattr(self, "pages") else lambda _: None)
+        self.nav.currentRowChanged.connect(
+            self.pages.setCurrentIndex if hasattr(self, "pages") else lambda _: None
+        )
         side_layout.addWidget(self.nav)
         side_layout.addStretch()
         shell.addWidget(sidebar)
@@ -135,12 +138,16 @@ class MainWindow(QMainWindow):
         layout.addLayout(drives)
         action = card()
         action_layout = QVBoxLayout(action)
-        action_layout.addWidget(QLabel("Review temporary files, games, then documents and other files."))
+        action_layout.addWidget(
+            QLabel("Review temporary files, games, then documents and other files.")
+        )
         self.dashboard_status = QLabel("Nothing scanned yet.", objectName="muted")
         action_layout.addWidget(self.dashboard_status)
         self.scan_button = QPushButton("Review a drive")
         self.scan_button.setObjectName("primary")
-        self.scan_button.clicked.connect(lambda: self.nav.setCurrentRow(self.pages.indexOf(self.review)))
+        self.scan_button.clicked.connect(
+            lambda: self.nav.setCurrentRow(self.pages.indexOf(self.review))
+        )
         action_layout.addWidget(self.scan_button, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(action)
         layout.addStretch()
@@ -153,8 +160,10 @@ class MainWindow(QMainWindow):
         layout.addWidget(title("Quick Clean"))
         self.quick_summary = QLabel("Scan to see what can be safely cleaned.", objectName="muted")
         layout.addWidget(self.quick_summary)
-        self.category_table = QTableWidget(0, 4)
-        self.category_table.setHorizontalHeaderLabels(["Category", "Description", "Size", "Items"])
+        self.category_table = QTableWidget(0, 5)
+        self.category_table.setHorizontalHeaderLabels(
+            ["Use", "Category", "Description", "Size", "Items"]
+        )
         self.category_table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.category_table)
         row = QHBoxLayout()
@@ -220,7 +229,12 @@ class MainWindow(QMainWindow):
         theme.currentTextChanged.connect(self.change_theme)
         layout.addWidget(QLabel("Theme"))
         layout.addWidget(theme, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout.addWidget(QLabel("Simple mode only includes categories marked safe. Advanced mode will expose additional categories in a later iteration.", objectName="muted"))
+        layout.addWidget(
+            QLabel(
+                "Simple mode only includes categories marked safe. Advanced mode will expose additional categories in a later iteration.",
+                objectName="muted",
+            )
+        )
         layout.addStretch()
         return page
 
@@ -230,7 +244,9 @@ class MainWindow(QMainWindow):
         self.active_worker = worker
         self.cancel_button.setVisible(True)
         self.quick_scan_button.setEnabled(False)
-        worker.signals.progress.connect(lambda value, text: self.dashboard_status.setText(f"Scanning: {text}"))
+        worker.signals.progress.connect(
+            lambda value, text: self.dashboard_status.setText(f"Scanning: {text}")
+        )
         worker.signals.finished.connect(self.scan_finished)
         worker.signals.error.connect(self.show_error)
         self.thread_pool.start(worker)
@@ -238,13 +254,29 @@ class MainWindow(QMainWindow):
     def scan_finished(self, results: list) -> None:
         self.scan_results = results
         total = sum(result.total_size for result in results)
-        self.quick_summary.setText(f"{total / 1_000_000_000:.2f} GB can be reclaimed from safe categories.")
+        self.quick_summary.setText(
+            f"{total / 1_000_000_000:.2f} GB can be reclaimed from safe categories."
+        )
         self.category_table.setRowCount(len(results))
         for row, result in enumerate(results):
             category = self.categories[result.category_id]
-            for col, value in enumerate((category.name, category.description, f"{result.total_size / 1_000_000:.2f} MB", str(len(result.items)))):
+            use_item = QTableWidgetItem()
+            use_item.setFlags(use_item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            use_item.setCheckState(Qt.CheckState.Checked)
+            self.category_table.setItem(row, 0, use_item)
+            for col, value in enumerate(
+                (
+                    category.name,
+                    category.description,
+                    f"{result.total_size / 1_000_000:.2f} MB",
+                    str(len(result.items)),
+                ),
+                1,
+            ):
                 self.category_table.setItem(row, col, QTableWidgetItem(value))
-        self.dashboard_status.setText(f"Last scanned: {datetime.now():%Y-%m-%d %H:%M} · {total / 1_000_000:.1f} MB found")
+        self.dashboard_status.setText(
+            f"Last scanned: {datetime.now():%Y-%m-%d %H:%M} · {total / 1_000_000:.1f} MB found"
+        )
         self.cancel_button.setVisible(False)
         self.quick_scan_button.setEnabled(True)
 
@@ -253,28 +285,45 @@ class MainWindow(QMainWindow):
         if not items:
             QMessageBox.information(self, "Nothing to clean", "Run a scan first.")
             return
-        dialog = ConfirmDialog(len(items), sum(item.size for item in items), "Permanent delete for approved cache categories", self)
+        dialog = ConfirmDialog(
+            len(items),
+            sum(item.size for item in items),
+            "Permanent delete for approved cache categories",
+            self,
+        )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        category = self.categories[items[0].category_id]
         groups = []
         for result in self.scan_results:
-            if result.items:
+            row = self.scan_results.index(result)
+            checkbox = self.category_table.item(row, 0)
+            if result.items and checkbox and checkbox.checkState() == Qt.CheckState.Checked:
                 groups.append((result.items, self.categories[result.category_id]))
+        if not groups:
+            QMessageBox.information(
+                self, "Nothing selected", "Select at least one category to clean."
+            )
+            return
         worker = CleanWorker(groups)
         worker.signals.finished.connect(self.clean_finished)
         worker.signals.error.connect(self.show_error)
         self.thread_pool.start(worker)
 
     def clean_finished(self, result) -> None:
-        self.report_text.setText(f"Cleanup complete. Processed {result.deleted_count:,} item(s), freeing {result.freed_bytes / 1_000_000:.2f} MB. Failures: {len(result.failed)}.")
+        self.report_text.setText(
+            f"Cleanup complete. Processed {result.deleted_count:,} item(s), freeing {result.freed_bytes / 1_000_000:.2f} MB. Failures: {len(result.failed)}."
+        )
         self.pages.setCurrentIndex(3)
 
     def scan_files(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Choose a folder")
         if folder:
-            worker = UserFileScanWorker(Path(folder), self.min_size.value() * 1_000_000, self.file_search.text())
-            worker.signals.progress.connect(lambda _, text: self.report_text.setText(f"Scanning: {text}"))
+            worker = UserFileScanWorker(
+                Path(folder), self.min_size.value() * 1_000_000, self.file_search.text()
+            )
+            worker.signals.progress.connect(
+                lambda _, text: self.report_text.setText(f"Scanning: {text}")
+            )
             worker.signals.finished.connect(self.user_files_finished)
             worker.signals.error.connect(self.show_error)
             self.thread_pool.start(worker)
@@ -282,10 +331,17 @@ class MainWindow(QMainWindow):
     def user_files_finished(self, result) -> None:
         self.file_table.setRowCount(len(result.items))
         for row, item in enumerate(result.items):
-            values = (item.path.name, str(item.path.parent), f"{item.size / 1_000_000:.2f} MB", item.mtime.strftime("%Y-%m-%d %H:%M"))
+            values = (
+                item.path.name,
+                str(item.path.parent),
+                f"{item.size / 1_000_000:.2f} MB",
+                item.mtime.strftime("%Y-%m-%d %H:%M"),
+            )
             for col, value in enumerate(values):
                 self.file_table.setItem(row, col, QTableWidgetItem(value))
-        self.report_text.setText(f"Found {len(result.items):,} matching user file(s), totaling {result.total_size / 1_000_000:.2f} MB.")
+        self.report_text.setText(
+            f"Found {len(result.items):,} matching user file(s), totaling {result.total_size / 1_000_000:.2f} MB."
+        )
 
     def change_theme(self, theme: str) -> None:
         self.settings["theme"] = theme
@@ -302,4 +358,3 @@ class MainWindow(QMainWindow):
 
     def show_error(self, message: str) -> None:
         QMessageBox.critical(self, "Operation failed", message)
-

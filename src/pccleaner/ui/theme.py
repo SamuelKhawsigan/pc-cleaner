@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 DARK_QSS = """
 QWidget { background: #10131a; color: #f5f7fb; font-family: Segoe UI; font-size: 14px; }
 QMainWindow { background: #10131a; }
@@ -24,5 +23,11 @@ QCheckBox { spacing: 8px; }
 """
 
 
-LIGHT_QSS = DARK_QSS.replace("#10131a", "#f5f7fb").replace("#171b24", "#ffffff").replace("#1a202b", "#ffffff").replace("#171c25", "#ffffff").replace("#f5f7fb", "#18202b").replace("#ffffff", "#18202b")
-
+LIGHT_QSS = (
+    DARK_QSS.replace("#10131a", "#f5f7fb")
+    .replace("#171b24", "#ffffff")
+    .replace("#1a202b", "#ffffff")
+    .replace("#171c25", "#ffffff")
+    .replace("#f5f7fb", "#18202b")
+    .replace("#ffffff", "#18202b")
+)

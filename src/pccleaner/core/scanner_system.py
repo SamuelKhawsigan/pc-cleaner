@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
 
 from .models import Category, ScanItem, ScanResult
 from .safety import is_safe_to_delete
@@ -53,7 +53,9 @@ def scan_category(
                         result.skipped.append((path, reason))
                         continue
                     stat = path.stat() if entry is None else entry.stat(follow_symlinks=False)
-                    item = ScanItem(path, stat.st_size, datetime.fromtimestamp(stat.st_mtime), category.id)
+                    item = ScanItem(
+                        path, stat.st_size, datetime.fromtimestamp(stat.st_mtime), category.id
+                    )
                     result.items.append(item)
                     result.total_size += item.size
                     count += 1
@@ -62,4 +64,3 @@ def scan_category(
                 except OSError as exc:
                     result.skipped.append((path, str(exc)))
     return result
-

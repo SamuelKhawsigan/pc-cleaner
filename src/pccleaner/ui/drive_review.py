@@ -45,7 +45,7 @@ class Choices(QAbstractTableModel):
 
     def show_rows(self, rows):
         self.beginResetModel()
-        self.rows = rows
+        self.rows = sorted(rows, key=lambda item: item.size, reverse=True)
         self.checked.clear()
         self.endResetModel()
 
@@ -82,7 +82,7 @@ class Choices(QAbstractTableModel):
             if col == 1:
                 return item.path.name
             if col == 2:
-                return "—" if item.installed else f"{item.size / 1048576:,.2f} MiB"
+                return f"{item.size / 1048576:,.2f} MiB"
             return str(item.path.parent)
         if role == Qt.ToolTipRole:
             return str(item.path)

@@ -3,8 +3,7 @@ from __future__ import annotations
 import os
 import shutil
 import threading
-from pathlib import Path
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
 
 from send2trash import send2trash
 
@@ -40,7 +39,7 @@ def clean(
                     os.remove(item.path)
                 result.freed_bytes += item.size
                 result.deleted_count += 1
-            write_action(item.path, item.size, "permanent", True if not dry_run else True, "dry-run" if dry_run else "")
+            write_action(item.path, item.size, "permanent", True, "dry-run" if dry_run else "")
         except (OSError, PermissionError) as exc:
             result.failed.append((item.path, str(exc)))
             write_action(item.path, item.size, "permanent", False, str(exc))
@@ -62,4 +61,3 @@ def recycle_user_files(items: Iterable[ScanItem], dry_run: bool = True) -> Clean
             result.failed.append((item.path, str(exc)))
             write_action(item.path, item.size, "recycle-bin", False, str(exc))
     return result
-
