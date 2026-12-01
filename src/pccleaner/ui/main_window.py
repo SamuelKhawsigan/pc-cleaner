@@ -49,6 +49,17 @@ def title(text: str) -> QLabel:
     return label
 
 
+class SortableItem(QTableWidgetItem):
+    def __init__(self, text: str, sort_value=None):
+        super().__init__(text)
+        self.sort_value = text if sort_value is None else sort_value
+
+    def __lt__(self, other):
+        if isinstance(other, SortableItem):
+            return self.sort_value < other.sort_value
+        return super().__lt__(other)
+
+
 class ConfirmDialog(QDialog):
     def __init__(self, count: int, size: int, method: str, parent: QWidget | None = None):
         super().__init__(parent)
@@ -193,17 +204,26 @@ class MainWindow(QMainWindow):
         self.min_size = QSpinBox()
         self.min_size.setSuffix(" MB minimum")
         self.min_size.setRange(0, 1_000_000)
+        self.older_days = QSpinBox()
+        self.older_days.setSuffix(" days old")
+        self.older_days.setRange(0, 36_500)
+        self.older_days.setSpecialValueText("Any age")
+        self.file_extensions = QLineEdit()
+        self.file_extensions.setPlaceholderText("Extensions: .pdf, .zip")
         self.file_search = QLineEdit()
         self.file_search.setPlaceholderText("Name contains…")
         browse = QPushButton("Scan files")
         browse.clicked.connect(self.scan_files)
         controls.addWidget(self.scope)
         controls.addWidget(self.min_size)
+        controls.addWidget(self.older_days)
+        controls.addWidget(self.file_extensions)
         controls.addWidget(self.file_search)
         controls.addWidget(browse)
         layout.addLayout(controls)
         self.file_table = QTableWidget(0, 4)
         self.file_table.setHorizontalHeaderLabels(["Name", "Folder", "Size", "Modified"])
+        self.file_table.setSortingEnabled(True)
         layout.addWidget(self.file_table)
         return page
 
@@ -366,8 +386,18 @@ class MainWindow(QMainWindow):
     def scan_files(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Choose a folder")
         if folder:
+            extensions = {
+                extension if extension.startswith(".") else f".{extension}"
+                for value in self.file_extensions.text().split(",")
+                for extension in (value.strip().lower(),)
+                if extension
+            }
             worker = UserFileScanWorker(
-                Path(folder), self.min_size.value() * 1_000_000, self.file_search.text()
+                Path(folder),
+                self.min_size.value() * 1_000_000,
+                self.older_days.value() or None,
+                extensions,
+                self.file_search.text(),
             )
             worker.signals.progress.connect(
                 lambda _, text: self.report_text.setText(f"Scanning: {text}")
@@ -377,16 +407,18 @@ class MainWindow(QMainWindow):
             self.thread_pool.start(worker)
 
     def user_files_finished(self, result) -> None:
+        self.file_table.setSortingEnabled(False)
         self.file_table.setRowCount(len(result.items))
         for row, item in enumerate(result.items):
             values = (
-                item.path.name,
-                str(item.path.parent),
-                f"{item.size / 1_000_000:.2f} MB",
-                item.mtime.strftime("%Y-%m-%d %H:%M"),
+                SortableItem(item.path.name, item.path.name.casefold()),
+                SortableItem(str(item.path.parent), str(item.path.parent).casefold()),
+                SortableItem(f"{item.size / 1_000_000:.2f} MB", item.size),
+                SortableItem(item.mtime.strftime("%Y-%m-%d %H:%M"), item.mtime),
             )
             for col, value in enumerate(values):
-                self.file_table.setItem(row, col, QTableWidgetItem(value))
+                self.file_table.setItem(row, col, value)
+        self.file_table.setSortingEnabled(True)
         self.report_text.setText(
             f"Found {len(result.items):,} matching user file(s), totaling {result.total_size / 1_000_000:.2f} MB."
         )

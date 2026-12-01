@@ -16,6 +16,10 @@ uv pip install -e ".[test]"
 
 If you already have the project and its dependencies installed, run the last command from the project folder.
 
+## Find personal files
+
+Open **My Files** to scan a folder with optional filters for minimum size, file age, extension and name. Enter extensions as a comma-separated list such as `.pdf, .zip`. Results can be sorted by clicking any table heading; sorting by Size is numeric.
+
 ## Review a drive
 
 Open **Dashboard → Review a drive**, choose the drive, and click **Scan whole drive**. Use **Next category** to advance or the category menu to revisit earlier choices.

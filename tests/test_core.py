@@ -31,6 +31,15 @@ def test_user_scanner_filters_and_does_not_follow_symlink(tmp_path: Path) -> Non
     assert [item.path for item in result.items] == [old]
 
 
+def test_user_scanner_filters_extensions(tmp_path: Path) -> None:
+    pdf = tmp_path / "report.pdf"
+    pdf.write_bytes(b"pdf")
+    zip_file = tmp_path / "archive.zip"
+    zip_file.write_bytes(b"zip")
+    result = scan_user_files(tmp_path, extensions={".pdf"})
+    assert [item.path for item in result.items] == [pdf]
+
+
 def test_safety_rejects_escape_and_accepts_allowed(tmp_path: Path) -> None:
     allowed = tmp_path / "cache"
     allowed.mkdir()

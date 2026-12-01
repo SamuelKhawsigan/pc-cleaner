@@ -69,10 +69,19 @@ class CleanWorker(QRunnable):
 
 
 class UserFileScanWorker(QRunnable):
-    def __init__(self, root, min_size: int, name_contains: str):
+    def __init__(
+        self,
+        root,
+        min_size: int,
+        older_than_days: int | None,
+        extensions: set[str],
+        name_contains: str,
+    ):
         super().__init__()
         self.root = root
         self.min_size = min_size
+        self.older_than_days = older_than_days
+        self.extensions = extensions
         self.name_contains = name_contains
         self.cancel = threading.Event()
         self.signals = WorkerSignals()
@@ -83,6 +92,8 @@ class UserFileScanWorker(QRunnable):
             result = scan_user_files(
                 self.root,
                 min_size=self.min_size,
+                older_than_days=self.older_than_days,
+                extensions=self.extensions,
                 name_contains=self.name_contains,
                 progress_cb=self.signals.progress.emit,
                 cancel=self.cancel,
